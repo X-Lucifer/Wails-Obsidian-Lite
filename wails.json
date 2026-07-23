@@ -1,0 +1,20 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "Obsidian-Lite",
+  "outputfilename": "Obsidian-Lite",
+  "frontend:install": "pnpm install",
+  "frontend:build": "pnpm run build",
+  "frontend:dev:watcher": "pnpm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "X Lucifer",
+    "email": "x-lucifer@qq.com"
+  },
+  "info": {
+    "companyName": "X Lucifer",
+    "productName": "Obsidian-Lite",
+    "productVersion": "1.0.0",
+    "copyright": "Copyright © Lucifer. All rights reserved.",
+    "comments": "Lightweight local Markdown reader and editor"
+  }
+}

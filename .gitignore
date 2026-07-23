@@ -1,0 +1,11 @@
+/build/bin/
+/frontend/node_modules/
+/frontend/dist/
+*.exe
+*.syso
+/.cache/
+/.idea/
+/artifacts/
+/installer/Generated.AppInfo.nsh
+/installer/Generated.Obsidian-Lite.nsi
+/installer/Generated.WizardImage.bmp
