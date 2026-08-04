@@ -35,6 +35,15 @@ md.renderer.rules.table_close = () => '</table></div>\n'
 
 function renderCodeBlock(code: string, info: string, sourceLine?: number): string {
   const requestedLanguage = info.trim().split(/\s+/, 1)[0]?.toLowerCase() ?? ''
+  const sourceAttribute = sourceLine === undefined ? '' : ` data-source-line="${sourceLine}"`
+
+  if (requestedLanguage === 'mermaid') {
+    return `<figure class="mermaid-block"${sourceAttribute}>
+      <pre class="mermaid-source" hidden>${escapeHtml(code)}</pre>
+      <div class="mermaid-output" role="img" aria-label="Mermaid 图表"><span class="mermaid-loading">正在渲染图表…</span></div>
+    </figure>\n`
+  }
+
   const resolvedLanguage = languageAliases[requestedLanguage] ?? requestedLanguage
   const languageLabel = escapeHtml(requestedLanguage || 'text')
   const isSupported = Boolean(resolvedLanguage && hl.getLanguage(resolvedLanguage))
@@ -45,7 +54,6 @@ function renderCodeBlock(code: string, info: string, sourceLine?: number): strin
   const lineCount = Math.max(1, code.replace(/\n$/, '').split('\n').length)
   const lineNumbers = Array.from({ length: lineCount }, (_, index) => `<span>${index + 1}</span>`).join('')
 
-  const sourceAttribute = sourceLine === undefined ? '' : ` data-source-line="${sourceLine}"`
   return `<div class="code-block" data-language="${languageLabel}"${sourceAttribute}>
     <div class="code-toolbar"><span class="code-language">${languageLabel}</span><button type="button" class="copy-code-button" data-copy-code aria-label="复制代码">复制</button></div>
     <div class="code-scroll"><span class="code-line-numbers" aria-hidden="true">${lineNumbers}</span><pre><code class="hljs${languageClass}">${highlighted}</code></pre></div>

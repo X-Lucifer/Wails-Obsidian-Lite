@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, useTemplateRef, watch } from 'vue'
-import type { ScrollSyncPosition } from '@/types'
+import type { ScrollSyncPosition, ThemeMode } from '@/types'
 
-const props = defineProps<{ html: string; fileName: string; lineCount: number }>()
+const props = defineProps<{ html: string; fileName: string; lineCount: number; theme: ThemeMode }>()
 const emit = defineEmits<{ scrollPosition: [position: ScrollSyncPosition] }>()
 const previewScroll = useTemplateRef<HTMLDivElement>('previewScroll')
 let scrollFrame = 0
+let mermaidRenderRevision = 0
 let suppressedScrollTop: number | undefined
 let lastExternalPosition: ScrollSyncPosition | undefined
+let mermaidLoader: Promise<typeof import('mermaid')['default']> | undefined
 
 interface ScrollAnchor {
   line: number
@@ -104,12 +106,64 @@ defineExpose({
   scrollToPosition,
 })
 
-watch(() => props.html, async () => {
+function mermaidErrorMessage(reason: unknown): string {
+  const message = reason instanceof Error ? reason.message : String(reason)
+  return message.replace(/^Error:\s*/i, '').split('\n')[0]?.trim() || '无法解析此图表'
+}
+
+async function renderMermaidDiagrams() {
+  const revision = ++mermaidRenderRevision
   await nextTick()
+  const root = previewScroll.value
+  const blocks = root ? Array.from(root.querySelectorAll<HTMLElement>('.mermaid-block')) : []
+  if (blocks.length === 0) return
+
+  mermaidLoader ??= import('mermaid').then((module) => module.default)
+  const mermaid = await mermaidLoader
+  if (revision !== mermaidRenderRevision) return
+
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: 'strict',
+    suppressErrorRendering: true,
+    theme: props.theme === 'dark' ? 'dark' : 'default',
+  })
+
+  for (const [index, block] of blocks.entries()) {
+    if (revision !== mermaidRenderRevision || !block.isConnected) return
+    const source = block.querySelector<HTMLElement>('.mermaid-source')?.textContent?.trim() ?? ''
+    const output = block.querySelector<HTMLElement>('.mermaid-output')
+    if (!output) continue
+
+    output.classList.remove('is-error')
+    output.replaceChildren()
+    try {
+      const { svg, bindFunctions } = await mermaid.render(`mermaid-${revision}-${index}`, source, output)
+      if (revision !== mermaidRenderRevision || !block.isConnected) return
+      output.innerHTML = svg
+      bindFunctions?.(output)
+    } catch (reason) {
+      if (revision !== mermaidRenderRevision || !block.isConnected) return
+      output.classList.add('is-error')
+      const title = document.createElement('strong')
+      title.textContent = 'Mermaid 图表语法错误'
+      const detail = document.createElement('span')
+      detail.textContent = mermaidErrorMessage(reason)
+      output.replaceChildren(title, detail)
+    }
+  }
+
   if (lastExternalPosition) scrollToPosition(lastExternalPosition)
-})
+}
+
+watch(() => [props.html, props.theme], async () => {
+  await nextTick()
+  await renderMermaidDiagrams()
+  if (lastExternalPosition) scrollToPosition(lastExternalPosition)
+}, { immediate: true, flush: 'post' })
 
 onBeforeUnmount(() => {
+  mermaidRenderRevision += 1
   if (scrollFrame) cancelAnimationFrame(scrollFrame)
 })
 
@@ -180,6 +234,13 @@ async function handlePreviewClick(event: MouseEvent) {
 .markdown-body :deep(blockquote p) { margin: 0; }
 .markdown-body :deep(code) { padding: .16em .38em; border: 1px solid var(--border-subtle); border-radius: 4px; background: var(--surface-code); color: var(--code-inline); font-family: var(--font-mono); font-size: .86em; }
 .markdown-body :deep(.code-block) { margin: 1rem 0; overflow: hidden; border: 1px solid var(--code-border); border-radius: var(--radius-md); background: var(--code-block); box-shadow: var(--shadow-inset); }
+.markdown-body :deep(.mermaid-block) { margin: 1.15rem 0; overflow: hidden; border: 1px solid var(--border-default); border-radius: var(--radius-md); background: var(--surface-sunken); }
+.markdown-body :deep(.mermaid-output) { min-height: 120px; display: flex; align-items: center; justify-content: center; padding: 1rem; overflow: auto; color: var(--text-muted); font-family: var(--font-ui); }
+.markdown-body :deep(.mermaid-output svg) { display: block; max-width: 100%; height: auto; margin: auto; }
+.markdown-body :deep(.mermaid-loading) { font-size: .78rem; }
+.markdown-body :deep(.mermaid-output.is-error) { min-height: 0; align-items: flex-start; flex-direction: column; gap: .25rem; border-left: 3px solid var(--danger); color: var(--text-secondary); }
+.markdown-body :deep(.mermaid-output.is-error strong) { color: var(--danger); font-size: .82rem; }
+.markdown-body :deep(.mermaid-output.is-error span) { font-family: var(--font-mono); font-size: .72rem; overflow-wrap: anywhere; }
 .markdown-body :deep(.code-toolbar) { height: 32px; display: flex; align-items: center; justify-content: space-between; padding: 0 .45rem 0 .75rem; border-bottom: 1px solid var(--code-border); background: var(--code-toolbar); }
 .markdown-body :deep(.code-language) { color: var(--text-faint); font-family: var(--font-mono); font-size: .54rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
 .markdown-body :deep(.copy-code-button) { height: 24px; display: inline-flex; align-items: center; gap: .3rem; padding: 0 .48rem; border: 0; border-radius: 5px; background: transparent; color: var(--text-muted); font-family: var(--font-ui); font-size: .62rem; }

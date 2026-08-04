@@ -52,6 +52,7 @@ Obsidian-Lite 使用 Go、Wails 2 与 Vue 3 构建，将原生文件系统能力
 - 支持标题、段落、引用、链接、列表、任务列表、表格、删除线和自动链接识别。
 - 支持围栏代码块与常见语言别名，使用 Highlight.js 进行语法高亮。
 - 代码块带有语言标记、行号与一键复制按钮。
+- 支持使用 `mermaid` 围栏代码块渲染流程图、时序图等图表，并自动适配明暗主题。
 - 自动从标题生成右侧章节目录，点击即可定位到对应段落。
 - 自动处理 Front Matter、缩进内容和较宽表格，表格可横向滚动。
 - 允许文档内 HTML，同时使用 DOMPurify 清理渲染结果；外部链接以新窗口打开并添加安全属性。
@@ -112,6 +113,7 @@ Obsidian-Lite 使用 Go、Wails 2 与 Vue 3 构建，将原生文件系统能力
 | 编辑器 | CodeMirror 6 | Markdown 编辑、查找替换与快捷编辑 |
 | Markdown | markdown-it | Markdown 解析与 HTML 渲染 |
 | 代码高亮 | Highlight.js | 围栏代码块语法高亮 |
+| 图表渲染 | Mermaid | 在预览区渲染 Mermaid 围栏代码块 |
 | 内容安全 | DOMPurify | 清理预览区 HTML |
 | 图标 | Lucide Vue Next | 应用界面图标 |
 | 安装包 | NSIS | Windows 当前用户安装、卸载和文件关联 |
