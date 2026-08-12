@@ -7,7 +7,7 @@ import { defaultKeymap, history, indentWithTab, redo, undo } from '@codemirror/c
 import { highlightSelectionMatches, openSearchPanel } from '@codemirror/search'
 import { oneDarkHighlightStyle } from '@codemirror/theme-one-dark'
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, rectangularSelection } from '@codemirror/view'
-import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import type { ScrollSyncPosition, ThemeMode } from '@/types'
 import { shortcutToCodeMirror } from '@/settings'
 
@@ -19,6 +19,10 @@ const emit = defineEmits<{
 }>()
 const editorHost = useTemplateRef<HTMLDivElement>('editorHost')
 const themeCompartment = new Compartment()
+const zoomLevel = ref(1)
+const MIN_ZOOM = 0.3
+const MAX_ZOOM = 3.0
+const ZOOM_STEP = 0.1
 let view: EditorView | undefined
 let scrollFrame = 0
 let suppressedScrollTop: number | undefined
@@ -214,6 +218,13 @@ defineExpose({
   scrollToPosition,
 })
 
+function handleEditorWheel(event: WheelEvent) {
+  if (!event.ctrlKey) return
+  event.preventDefault()
+  const delta = event.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP
+  zoomLevel.value = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoomLevel.value + delta))
+}
+
 onMounted(() => {
   if (!editorHost.value) return
   view = new EditorView({
@@ -251,6 +262,7 @@ onMounted(() => {
     }),
   })
   view.scrollDOM.addEventListener('scroll', handleEditorScroll, { passive: true })
+  view.scrollDOM.addEventListener('wheel', handleEditorWheel)
 })
 
 watch(() => props.content, (value) => {
@@ -265,6 +277,7 @@ watch(() => props.theme, (value) => {
 onBeforeUnmount(() => {
   if (scrollFrame) cancelAnimationFrame(scrollFrame)
   view?.scrollDOM.removeEventListener('scroll', handleEditorScroll)
+  view?.scrollDOM.removeEventListener('wheel', handleEditorWheel)
   view?.destroy()
 })
 </script>
@@ -272,7 +285,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="editor-pane" aria-label="源码">
     <div class="pane-label"><span>Markdown</span><span>UTF-8</span></div>
-    <div ref="editorHost" class="editor-host" />
+    <div ref="editorHost" class="editor-host" :style="{ '--editor-zoom': zoomLevel }" />
   </section>
 </template>
 
@@ -280,7 +293,7 @@ onBeforeUnmount(() => {
 .editor-pane { height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--editor-bg); }
 .pane-label { height: 34px; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 0 .8rem; border-bottom: 1px solid var(--border-subtle); color: var(--text-faint); font-family: var(--font-mono); font-size: .6rem; letter-spacing: .07em; text-transform: uppercase; }
 .editor-host { flex: 1; min-height: 0; overflow: hidden; }
-.editor-host :deep(.cm-editor) { height: 100%; background: var(--editor-bg); font-family: var(--font-mono); font-size: .82rem; }
+.editor-host :deep(.cm-editor) { height: 100%; background: var(--editor-bg); font-family: var(--font-mono); font-size: calc(.82rem * var(--editor-zoom, 1)); }
 .editor-host :deep(.cm-scroller) { padding: .7rem 0 3rem; line-height: 1.75; overscroll-behavior: contain; scrollbar-gutter: stable; touch-action: pan-y; }
 .editor-host :deep(.cm-content) { padding: 0 1rem; }
 .editor-host :deep(.cm-gutters) { min-width: 46px; padding-left: .25rem; border-right: 1px solid var(--border-subtle); }

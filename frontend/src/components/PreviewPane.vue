@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, useTemplateRef, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import type { ScrollSyncPosition, ThemeMode } from '@/types'
 
 const props = defineProps<{ html: string; fileName: string; lineCount: number; theme: ThemeMode }>()
 const emit = defineEmits<{ scrollPosition: [position: ScrollSyncPosition] }>()
 const previewScroll = useTemplateRef<HTMLDivElement>('previewScroll')
+const zoomLevel = ref(1)
+const MIN_ZOOM = 0.3
+const MAX_ZOOM = 3.0
+const ZOOM_STEP = 0.1
 let scrollFrame = 0
 let mermaidRenderRevision = 0
 let suppressedScrollTop: number | undefined
@@ -105,6 +109,13 @@ defineExpose({
   getScrollPosition: currentScrollPosition,
   scrollToPosition,
 })
+
+function handlePreviewWheel(event: WheelEvent) {
+  if (!event.ctrlKey) return
+  event.preventDefault()
+  const delta = event.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP
+  zoomLevel.value = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoomLevel.value + delta))
+}
 
 function mermaidErrorMessage(reason: unknown): string {
   const message = reason instanceof Error ? reason.message : String(reason)
@@ -210,8 +221,8 @@ async function handlePreviewClick(event: MouseEvent) {
 <template>
   <section class="preview-pane" aria-label="Markdown 预览">
     <div class="pane-label"><span>Rendered</span><span>{{ props.fileName }}</span></div>
-    <div ref="previewScroll" class="preview-scroll" @scroll.passive="handlePreviewScroll">
-      <article class="markdown-body" @click="handlePreviewClick" v-html="props.html" />
+    <div ref="previewScroll" class="preview-scroll" @scroll.passive="handlePreviewScroll" @wheel="handlePreviewWheel">
+      <article class="markdown-body" :style="{ transform: `scale(${zoomLevel})`, transformOrigin: 'top center' }" @click="handlePreviewClick" v-html="props.html" />
     </div>
   </section>
 </template>
