@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "test:links": "node --test scripts/link-navigation.test.mjs",
     "type:check": "vue-tsc --noEmit"
   },
   "dependencies": {

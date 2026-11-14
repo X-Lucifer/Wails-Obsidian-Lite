@@ -54,8 +54,9 @@ Obsidian-Lite 使用 Go、Wails 2 与 Vue 3 构建，将原生文件系统能力
 - 代码块带有语言标记、行号与一键复制按钮。
 - 支持使用 `mermaid` 围栏代码块渲染流程图、时序图等图表，并自动适配明暗主题。
 - 自动从标题生成右侧章节目录，点击即可定位到对应段落。
+- 预览中的内部链接按当前文档目录打开本地 Markdown 文件，支持相对路径、省略扩展名和标题锚点；重复打开会复用已有标签页，找不到文件时在应用内提示。
 - 自动处理 Front Matter、缩进内容和较宽表格，表格可横向滚动。
-- 允许文档内 HTML，同时使用 DOMPurify 清理渲染结果；外部链接以新窗口打开并添加安全属性。
+- 允许文档内 HTML，同时使用 DOMPurify 清理渲染结果；外部链接通过系统浏览器打开并添加安全属性。
 
 ### 高效编辑
 
@@ -166,6 +167,7 @@ Wails 会按 `wails.json` 中的配置自动在 `frontend` 目录执行 `pnpm in
 cd frontend
 pnpm install
 pnpm run type:check
+pnpm run test:links
 pnpm run build
 ```
 

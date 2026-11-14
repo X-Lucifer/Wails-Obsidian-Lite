@@ -13,6 +13,7 @@ export const openMarkdownFile = () => appMethod<OpenedFile | null>('OpenMarkdown
 export const createMarkdownFile = (defaultDirectory: string) => appMethod<OpenedFile | null>('CreateMarkdownFile', defaultDirectory)
 export const openMarkdownFolder = () => appMethod<OpenedFolder | null>('OpenMarkdownFolder')
 export const readMarkdownFile = (path: string) => appMethod<OpenedFile>('ReadMarkdownFile', path)
+export const resolveMarkdownLink = (sourcePath: string, target: string) => appMethod<string>('ResolveMarkdownLink', sourcePath, target)
 export const saveMarkdownFile = (path: string, content: string) => appMethod<void>('SaveMarkdownFile', path, content)
 export const getApplicationInfo = () => appMethod<ApplicationInfo>('GetApplicationInfo')
 export const getSystemFonts = () => appMethod<string[]>('GetSystemFonts')

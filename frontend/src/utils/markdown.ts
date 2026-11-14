@@ -3,6 +3,7 @@ import hl from 'highlight.js'
 import MarkdownIt from 'markdown-it'
 import Token from 'markdown-it/lib/token.mjs'
 import type { HeadingItem } from '@/types'
+import { isExternalLink } from '@/utils/links'
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[character] ?? character)
@@ -95,8 +96,10 @@ md.core.ruler.after('inline', 'task-lists', (state) => {
 
 md.renderer.rules.link_open = (tokens: Token[], index: number, options, _env, self) => {
   const token = tokens[index]
-  token.attrSet('target', '_blank')
-  token.attrSet('rel', 'noopener noreferrer')
+  if (isExternalLink(token.attrGet('href') ?? '')) {
+    token.attrSet('target', '_blank')
+    token.attrSet('rel', 'noopener noreferrer')
+  }
   return self.renderToken(tokens, index, options)
 }
 
