@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { after, test } from 'node:test'
+import MarkdownIt from 'markdown-it'
 import { compileScript, parse } from 'vue/compiler-sfc'
 import ts from 'typescript'
 import { createServer } from 'vite'
@@ -9,6 +10,7 @@ import { createServer } from 'vite'
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
 after(() => server.close())
 const { isExternalLink, parseInternalLink } = await server.ssrLoadModule('/src/utils/links.ts')
+const { enableMarkdownImageEmbeds, localImageReference } = await server.ssrLoadModule('/src/utils/markdownImages.ts')
 
 test('only URLs with an external scheme or host open outside the workspace', () => {
   for (const href of ['https://example.com/a.md', 'http://example.com', '//example.com/a.md', 'mailto:reader@example.com', 'tel:123']) {
@@ -26,6 +28,22 @@ test('separates file paths and decoded anchors without changing encoded filename
   assert.deepEqual(parseInternalLink('#100%'), { path: '', fragment: '100%' })
 })
 
+test('locates encoded Windows image paths and parses Obsidian image embeds outside code spans', () => {
+  const md = new MarkdownIt()
+  enableMarkdownImageEmbeds(md)
+  assert.deepEqual(localImageReference(md.normalizeLink(String.raw`C:\docs\images\chart.svg#view`)), {
+    path: 'C:%5Cdocs%5Cimages%5Cchart.svg', fragment: '#view',
+  })
+  assert.deepEqual(localImageReference('file:///C:/docs/a%23b.svg#view'), {
+    path: 'file:///C:/docs/a%23b.svg', fragment: '#view',
+  })
+  assert.equal(localImageReference('file://example.invalid/image.svg'), null)
+  assert.equal(localImageReference('https://example.invalid/image.svg'), null)
+  assert.match(md.render('![[assets/图 表.svg|320x180]]'), /<img src="assets\/[^"]+\.svg" alt="图 表\.svg" width="320" height="180">/)
+  assert.match(md.render('`![[assets/chart.svg]]`'), /<code>!\[\[assets\/chart\.svg\]\]<\/code>/)
+  assert.match(md.render('![[document.md]]'), /!\[\[document\.md\]\]/)
+})
+
 test('preview consumes local link clicks using the authored href, including nested content and middle clicks', async () => {
   const source = await readFile(new URL('../src/components/PreviewPane.vue', import.meta.url), 'utf8')
   const script = compileScript(parse(source).descriptor, { id: 'preview-link-test' })
@@ -40,12 +58,13 @@ test('preview consumes local link clicks using the authored href, including nest
     onBeforeUnmount() {},
   }
   new Function('require', 'exports', compiled)((name) => {
+    if (name === '@/composables/useMarkdownImages') return { useMarkdownImages() {} }
     assert.equal(name, 'vue')
     return vue
   }, componentModule.exports)
   const events = []
   const state = componentModule.exports.default.setup(
-    { html: '', fileName: 'start.md', lineCount: 1, theme: 'light' },
+    { html: '', fileName: 'start.md', filePath: '', folderPath: '', lineCount: 1, theme: 'light' },
     { expose() {}, emit: (...args) => events.push(args) },
   )
   const previousElement = globalThis.Element

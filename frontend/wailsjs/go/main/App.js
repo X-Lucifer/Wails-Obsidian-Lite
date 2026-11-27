@@ -46,6 +46,10 @@ export function ReadMarkdownFile(arg1) {
   return window['go']['main']['App']['ReadMarkdownFile'](arg1);
 }
 
+export function ReadMarkdownImage(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ReadMarkdownImage'](arg1, arg2, arg3);
+}
+
 export function ResolveMarkdownLink(arg1, arg2) {
   return window['go']['main']['App']['ResolveMarkdownLink'](arg1, arg2);
 }

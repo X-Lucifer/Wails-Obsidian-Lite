@@ -24,6 +24,8 @@ export function OpenMarkdownFolder():Promise<main.OpenedFolder>;
 
 export function ReadMarkdownFile(arg1:string):Promise<main.OpenedFile>;
 
+export function ReadMarkdownImage(arg1:string,arg2:string,arg3:string):Promise<string>;
+
 export function ResolveMarkdownLink(arg1:string,arg2:string):Promise<string>;
 
 export function SaveMarkdownFile(arg1:string,arg2:string):Promise<void>;

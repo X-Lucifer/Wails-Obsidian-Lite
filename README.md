@@ -50,7 +50,9 @@ Obsidian-Lite 使用 Go、Wails 2 与 Vue 3 构建，将原生文件系统能力
 ### Markdown 渲染
 
 - 支持标题、段落、引用、链接、列表、任务列表、表格、删除线和自动链接识别。
-- 支持围栏代码块与常见语言别名，使用 Highlight.js 进行语法高亮。
+- 支持 SVG、PNG、APNG、JPG/JPEG/JFIF、GIF、WebP、BMP、ICO 和 AVIF 图片。本地相对路径以当前文档目录为起点，工作区内的文档也可引用工作区根目录下的图片。单张本地图片最大 20 MiB。
+- 支持 `![描述](./assets/diagram.svg)`、引用式图片、HTML `<img>`，以及 Obsidian 图片嵌入语法 `![[assets/diagram.svg|480]]`。
+- 支持 `js`、`css`、`ts`、`html`、`json`、`python`、`shell`、`sql` 等语言的围栏代码块，使用 Highlight.js 进行语法高亮。
 - 代码块带有语言标记、行号与一键复制按钮。
 - 支持使用 `mermaid` 围栏代码块渲染流程图、时序图等图表，并自动适配明暗主题。
 - 自动从标题生成右侧章节目录，点击即可定位到对应段落。

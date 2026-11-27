@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { useMarkdownImages } from '@/composables/useMarkdownImages'
 import type { ScrollSyncPosition, ThemeMode } from '@/types'
 
-const props = defineProps<{ html: string; fileName: string; lineCount: number; theme: ThemeMode }>()
+const props = defineProps<{ html: string; fileName: string; filePath: string; folderPath: string; lineCount: number; theme: ThemeMode }>()
 const emit = defineEmits<{
   scrollPosition: [position: ScrollSyncPosition]
   openLink: [href: string]
 }>()
 const previewScroll = useTemplateRef<HTMLDivElement>('previewScroll')
+useMarkdownImages(previewScroll, props)
 const zoomLevel = ref(1)
 const MIN_ZOOM = 0.3
 const MAX_ZOOM = 3.0
