@@ -1,16 +1,17 @@
 {
 	"fixed": {
-		"file_version": "{{.Info.ProductVersion}}",
-		"product_version": "{{.Info.ProductVersion}}"
+		"file_version": "1.0.1.0",
+		"product_version": "1.0.1.0"
 	},
 	"info": {
 		"0409": {
-			"ProductVersion": "{{.Info.ProductVersion}}",
-			"CompanyName": "{{.Info.CompanyName}}",
-			"FileDescription": "{{.Info.ProductName}}",
-			"LegalCopyright": "{{.Info.Copyright}}",
-			"ProductName": "{{.Info.ProductName}}",
-			"Comments": "{{.Info.Comments}}"
+			"FileVersion": "1.0.1",
+			"ProductVersion": "1.0.1",
+			"CompanyName": "X Lucifer",
+			"FileDescription": "Obsidian-Lite",
+			"LegalCopyright": "Copyright © Lucifer. All rights reserved.",
+			"ProductName": "Obsidian-Lite",
+			"Comments": "Lightweight local Markdown reader and editor"
 		}
 	}
 }

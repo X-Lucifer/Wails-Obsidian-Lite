@@ -2,7 +2,7 @@
 
 一个轻量、离线、专注于本地阅读与写作的 Markdown 桌面应用。
 
-Obsidian-Lite 使用 Go、Wails 2 与 Vue 3 构建，将原生文件系统能力与现代 Markdown 编辑体验组合在一个简洁的无边框窗口中。应用无需账号和网络服务，文档直接从本地读取并保存，适合日常笔记、项目文档、技术文章和代码片段预览。
+Obsidian-Lite 使用 Go、Wails 3.1.0 与 Vue 3 构建，将原生文件系统能力与现代 Markdown 编辑体验组合在一个简洁的无边框窗口中。应用无需账号和网络服务，文档直接从本地读取并保存，适合日常笔记、项目文档、技术文章和代码片段预览。
 
 > [!IMPORTANT]
 > Obsidian-Lite 是独立项目，与 Obsidian 官方没有隶属关系。Obsidian 名称与标志归其权利人所有。
@@ -50,7 +50,9 @@ Obsidian-Lite 使用 Go、Wails 2 与 Vue 3 构建，将原生文件系统能力
 ### Markdown 渲染
 
 - 支持标题、段落、引用、链接、列表、任务列表、表格、删除线和自动链接识别。
-- 支持围栏代码块与常见语言别名，使用 Highlight.js 进行语法高亮。
+- 支持 SVG、PNG、APNG、JPG/JPEG/JFIF、GIF、WebP、BMP、ICO 和 AVIF 图片。本地相对路径以当前文档目录为起点，工作区内的文档也可引用工作区根目录下的图片。单张本地图片最大 20 MiB。
+- 支持 `![描述](./assets/diagram.svg)`、引用式图片、HTML `<img>`，以及 Obsidian 图片嵌入语法 `![[assets/diagram.svg|480]]`。
+- 支持 `js`、`css`、`ts`、`html`、`json`、`python`、`shell`、`sql` 等语言的围栏代码块，使用 Highlight.js 进行语法高亮。
 - 代码块带有语言标记、行号与一键复制按钮。
 - 支持使用 `mermaid` 围栏代码块渲染流程图、时序图等图表，并自动适配明暗主题。
 - 自动从标题生成右侧章节目录，点击即可定位到对应段落。
@@ -109,7 +111,7 @@ Obsidian-Lite 使用 Go、Wails 2 与 Vue 3 构建，将原生文件系统能力
 
 | 层级 | 技术 | 用途 |
 | --- | --- | --- |
-| 桌面运行时 | Go 1.25、Wails 2 | 原生窗口、文件对话框、文件系统和前后端桥接 |
+| 桌面运行时 | Go 1.26.0、Wails 3.1.0 | 原生窗口、文件对话框、文件系统和前后端桥接 |
 | 前端 | Vue 3、TypeScript、Vite | 界面与工作区状态管理 |
 | 编辑器 | CodeMirror 6 | Markdown 编辑、查找替换与快捷编辑 |
 | Markdown | markdown-it | Markdown 解析与 HTML 渲染 |
@@ -128,38 +130,42 @@ Obsidian-Lite 使用 Go、Wails 2 与 Vue 3 构建，将原生文件系统能力
 ├─ app.go                    # 文件操作、文件树与窗口接口
 ├─ settings.go               # 设置读取、校验与持久化
 ├─ main.go                   # Wails 应用入口
+├─ Taskfile.yml              # 开发、构建与打包任务
+├─ build/
+│  ├─ config.yml             # Wails 开发模式配置
+│  └─ windows/               # Windows 图标、清单和产品信息
 ├─ frontend/
+│  ├─ bindings/              # Wails 生成的 TypeScript 绑定
 │  ├─ src/components/        # 工具栏、编辑器、预览、侧栏和对话框
 │  ├─ src/composables/       # Markdown 工作区状态与业务流程
 │  ├─ src/services/          # Wails 前后端调用封装
 │  └─ src/utils/             # Markdown 渲染与内容清理
 ├─ installer/                # NSIS 安装器脚本和资源
-├─ scripts/build-installer.ps1
-└─ wails.json                # Wails 构建配置与产品信息
+└─ scripts/build-installer.ps1
 ```
 
 ## 本地开发
 
 ### 环境要求
 
-- Go 1.25 或兼容版本
-- Node.js 与 pnpm
-- Wails CLI 2.x
+- Go 1.26.0 或更新版本
+- Node.js 24、pnpm 11.9.0（与发布工作流一致）
+- Wails CLI 3.1.0（与 Go 模块及 `@wailsio/runtime` 版本一致）
 - Windows WebView2 Runtime（Windows 开发与运行）
 
 安装 Wails CLI：
 
 ```bash
-go install github.com/wailsapp/wails/v2/cmd/wails@latest
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 ```
 
 在仓库根目录启动开发模式：
 
 ```bash
-wails dev
+wails3 dev
 ```
 
-Wails 会按 `wails.json` 中的配置自动在 `frontend` 目录执行 `pnpm install`，并启动 Vite 开发服务器。
+`wails3 dev` 通过 `Taskfile.yml` 安装锁定的前端依赖并生成绑定，再启动 Vite 与桌面应用。前端修改由 Vite 热更新，Go 修改会重新构建并启动应用。开发模式默认使用端口 `9245`，可用 `wails3 dev -port 34115` 指定其他端口。
 
 如需单独检查前端：
 
@@ -176,18 +182,35 @@ pnpm run build
 在仓库根目录执行：
 
 ```bash
-wails build
+wails3 build
 ```
 
-默认产物位于 `build/bin/`。Release 构建会将 `frontend/dist` 嵌入桌面可执行文件。
+默认产物位于 `build/bin/`。Windows 可执行文件为 `build/bin/Obsidian-Lite.exe`。Release 构建会重新生成 Go 服务绑定、构建前端，并将 `frontend/dist` 嵌入桌面可执行文件。
+
+## GitHub Releases 自动打包
+
+GitHub Actions 的 **Release Windows x64** 工作流会运行测试、构建 NSIS 安装包，并将 `Wails-Obsidian-Lite_<version>_windows-x64-setup.exe` 发布到仓库的 **Releases**。发布由版本标签推送或手动运行触发。
+
+指定版本时，将 `vX.Y.Z` 标签指向包含发布工作流的目标提交并推送标签，例如：
+
+```powershell
+git tag v1.0.2
+git push origin v1.0.2
+```
+
+首次将工作流合入默认分支后，可在 **Actions → Release Windows x64 → Run workflow** 选择要发布的分支。填写 `tag` 可指定版本，GitHub 会在构建成功后为对应提交创建标签并发布。留空时，工作流优先复用该提交上符合条件的版本标签。需要创建新版本时，将 `build/windows/info.json` 的基准版本与已有稳定标签中的最高版本比较，按较高版本递增补丁号。
+
+发布版本会写入应用“关于”窗口、Windows 版本资源、NSIS 安装包和发布文件名。本地构建使用 `build/windows/info.json` 中的应用基准版本 `1.0.1`。
 
 ## 构建 Windows 安装包
 
-安装 Wails CLI、pnpm 和 NSIS，并确保 `makensis.exe` 已加入 `PATH`，然后在仓库根目录执行：
+准备好上述开发环境和 NSIS，并确保 `makensis.exe` 已加入 `PATH`，然后在仓库根目录执行：
 
 ```powershell
 .\scripts\build-installer.ps1
 ```
+
+也可执行 `wails3 package` 调用同一打包流程。
 
 安装包输出到：
 
@@ -195,7 +218,7 @@ wails build
 artifacts\installer\Obsidian-Lite-win-x64.exe
 ```
 
-如果 `build\bin\Obsidian-Lite.exe` 已是最新版本，可跳过应用构建：
+如果 `build\bin\Obsidian-Lite.exe` 已是要打包的 Windows x64 Release，可跳过应用构建：
 
 ```powershell
 .\scripts\build-installer.ps1 -SkipBuild

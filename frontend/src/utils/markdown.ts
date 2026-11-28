@@ -4,6 +4,7 @@ import MarkdownIt from 'markdown-it'
 import Token from 'markdown-it/lib/token.mjs'
 import type { HeadingItem } from '@/types'
 import { isExternalLink } from '@/utils/links'
+import { enableMarkdownImageEmbeds, prepareMarkdownImages } from '@/utils/markdownImages'
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[character] ?? character)
@@ -12,10 +13,10 @@ function escapeHtml(value: string): string {
 const taskListMarker = /^\[([ xX])\]\s+/
 
 const languageAliases: Record<string, string> = {
-  bat: 'dos', cmd: 'dos', cs: 'csharp', docker: 'dockerfile', dotnet: 'csharp',
-  htm: 'xml', html: 'xml', js: 'javascript', kt: 'kotlin', ps1: 'powershell',
-  py: 'python', rb: 'ruby', shell: 'bash', sh: 'bash', svg: 'xml', ts: 'typescript',
-  yml: 'yaml', zsh: 'bash',
+  bat: 'dos', 'c#': 'csharp', 'c++': 'cpp', cmd: 'dos', cs: 'csharp', docker: 'dockerfile', dotnet: 'csharp',
+  htm: 'xml', html: 'xml', js: 'javascript', jsx: 'javascript', kt: 'kotlin', ps1: 'powershell', pwsh: 'powershell',
+  py: 'python', rb: 'ruby', shell: 'bash', sh: 'bash', svg: 'xml', ts: 'typescript', tsx: 'typescript',
+  vue: 'xml', yml: 'yaml', zsh: 'bash',
 }
 
 const md: MarkdownIt = new MarkdownIt({
@@ -26,6 +27,7 @@ const md: MarkdownIt = new MarkdownIt({
 })
 
 md.enable(['table', 'strikethrough'])
+enableMarkdownImageEmbeds(md)
 md.renderer.rules.table_open = (tokens: Token[], index: number) => {
   const attributes = tokens[index].attrs
     ?.map(([name, value]) => ` ${escapeHtml(name)}="${escapeHtml(value)}"`)
@@ -45,7 +47,7 @@ function renderCodeBlock(code: string, info: string, sourceLine?: number): strin
     </figure>\n`
   }
 
-  const resolvedLanguage = languageAliases[requestedLanguage] ?? requestedLanguage
+  const resolvedLanguage = Object.hasOwn(languageAliases, requestedLanguage) ? languageAliases[requestedLanguage] : requestedLanguage
   const languageLabel = escapeHtml(requestedLanguage || 'text')
   const isSupported = Boolean(resolvedLanguage && hl.getLanguage(resolvedLanguage))
   const highlighted = isSupported
@@ -255,7 +257,7 @@ export function renderMarkdown(source: string): { html: string; headings: Headin
   })
 
   return {
-    html: DOMPurify.sanitize(md.renderer.render(tokens, md.options, {}), {
+    html: DOMPurify.sanitize(prepareMarkdownImages(md.renderer.render(tokens, md.options, {})), {
       ADD_ATTR: ['target', 'data-source-line'],
     }),
     headings,

@@ -1,20 +1,20 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 const maxFileSize = 8 * 1024 * 1024
 
 type App struct {
-	ctx        context.Context
+	dialogs    *application.DialogManager
+	window     application.Window
 	launchPath string
 }
 
@@ -40,11 +40,9 @@ type ApplicationInfo struct {
 	Version string `json:"version"`
 }
 
-func NewApp() *App {
-	return &App{launchPath: findLaunchMarkdown(os.Args[1:])}
+func newApp(dialogs *application.DialogManager, window application.Window) *App {
+	return &App{dialogs: dialogs, window: window, launchPath: findLaunchMarkdown(os.Args[1:])}
 }
-
-func (a *App) startup(ctx context.Context) { a.ctx = ctx }
 
 func (a *App) GetApplicationInfo() ApplicationInfo {
 	return ApplicationInfo{Version: currentExecutableVersion()}
@@ -62,10 +60,12 @@ func (a *App) GetLaunchMarkdownFile() (*OpenedFile, error) {
 }
 
 func (a *App) OpenMarkdownFile() (*OpenedFile, error) {
-	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		Title:   "打开 Markdown 文件",
-		Filters: []runtime.FileFilter{{DisplayName: "Markdown", Pattern: "*.md;*.markdown;*.mdx"}},
-	})
+	path, err := a.dialogs.OpenFile().
+		SetTitle("打开 Markdown 文件").
+		AddFilter("Markdown", "*.md;*.markdown;*.mdx").
+		AttachToWindow(a.window).
+		PromptForSingleSelection()
+	path, err = normalizeDialogResult(path, err)
 	if err != nil || path == "" {
 		return nil, err
 	}
@@ -73,17 +73,18 @@ func (a *App) OpenMarkdownFile() (*OpenedFile, error) {
 }
 
 func (a *App) CreateMarkdownFile(defaultDirectory string) (*OpenedFile, error) {
-	options := runtime.SaveDialogOptions{
+	dialog := a.dialogs.SaveFileWithOptions(&application.SaveFileDialogOptions{
 		Title:                "新建 Markdown 文件",
-		DefaultFilename:      "未命名.md",
-		Filters:              []runtime.FileFilter{{DisplayName: "Markdown", Pattern: "*.md;*.markdown"}},
+		Filename:             "未命名.md",
+		Filters:              []application.FileFilter{{DisplayName: "Markdown", Pattern: "*.md;*.markdown"}},
 		CanCreateDirectories: true,
-	}
+		Window:               a.window,
+	})
 	if info, err := os.Stat(defaultDirectory); err == nil && info.IsDir() {
-		options.DefaultDirectory = defaultDirectory
+		dialog.SetDirectory(defaultDirectory)
 	}
 
-	path, err := runtime.SaveFileDialog(a.ctx, options)
+	path, err := normalizeDialogResult(dialog.PromptForSingleSelection())
 	if err != nil || path == "" {
 		return nil, err
 	}
@@ -100,7 +101,12 @@ func (a *App) CreateMarkdownFile(defaultDirectory string) (*OpenedFile, error) {
 }
 
 func (a *App) OpenMarkdownFolder() (*OpenedFolder, error) {
-	path, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "打开 Markdown 文件夹"})
+	path, err := normalizeDialogResult(a.dialogs.OpenFile().
+		SetTitle("打开 Markdown 文件夹").
+		CanChooseFiles(false).
+		CanChooseDirectories(true).
+		AttachToWindow(a.window).
+		PromptForSingleSelection())
 	if err != nil || path == "" {
 		return nil, err
 	}
@@ -133,9 +139,14 @@ func (a *App) SaveMarkdownFile(path, content string) error {
 	return os.WriteFile(path, []byte(content), info.Mode())
 }
 
-func (a *App) MinimiseWindow()       { runtime.WindowMinimise(a.ctx) }
-func (a *App) ToggleMaximiseWindow() { runtime.WindowToggleMaximise(a.ctx) }
-func (a *App) CloseWindow()          { runtime.Quit(a.ctx) }
+func normalizeDialogResult(path string, err error) (string, error) {
+	// Wails 3.1.0 returns its internal Windows dialog cancellation error directly.
+	// As on other platforms, dismissing the picker should not report a failure.
+	if err != nil && err.Error() == "cancelled by user" {
+		return "", nil
+	}
+	return path, err
+}
 
 func readMarkdown(path string) (*OpenedFile, error) {
 	if !isMarkdown(path) {

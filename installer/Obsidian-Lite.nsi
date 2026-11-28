@@ -3,17 +3,16 @@ SetCompressor /SOLID lzma
 ManifestDPIAware true
 ManifestSupportedOS all
 
-!define WAILS_CONFIG "..\wails.json"
-!define DEFAULT_BUILD_DIR "..\build\bin"
+!define WAILS_EXECUTABLE "..\build\bin\Obsidian-Lite.exe"
 !define GENERATED_METADATA "Generated.AppInfo.nsh"
 !define APP_ICON "..\build\windows\icon.ico"
 !define WIZARD_IMAGE_SOURCE "..\build\appicon.png"
 !define WIZARD_IMAGE "Generated.WizardImage.bmp"
 !define INSTALLER_OUTPUT_DIR "..\artifacts\installer"
 
-!system 'powershell -NoProfile -ExecutionPolicy Bypass -File "Generate-NsisMetadata.ps1" -ConfigPath "${WAILS_CONFIG}" -BuildDir "${DEFAULT_BUILD_DIR}" -OutputPath "${GENERATED_METADATA}"'
-!system 'powershell -NoProfile -ExecutionPolicy Bypass -File "Prepare-NsisAssets.ps1" -IconPath "${WIZARD_IMAGE_SOURCE}" -OutputPath "${WIZARD_IMAGE}"'
-!system 'powershell -NoProfile -ExecutionPolicy Bypass -Command "New-Item -ItemType Directory -Force -Path \"${INSTALLER_OUTPUT_DIR}\" | Out-Null"'
+!system 'powershell -NoProfile -ExecutionPolicy Bypass -File "Generate-NsisMetadata.ps1" -ExecutablePath "${WAILS_EXECUTABLE}" -OutputPath "${GENERATED_METADATA}"' = 0
+!system 'powershell -NoProfile -ExecutionPolicy Bypass -File "Prepare-NsisAssets.ps1" -IconPath "${WIZARD_IMAGE_SOURCE}" -OutputPath "${WIZARD_IMAGE}"' = 0
+!system 'powershell -NoProfile -ExecutionPolicy Bypass -Command "New-Item -ItemType Directory -Force -Path \"${INSTALLER_OUTPUT_DIR}\" | Out-Null"' = 0
 !include "${GENERATED_METADATA}"
 
 !include "MUI2.nsh"
@@ -107,7 +106,7 @@ FunctionEnd
 Section "$(SectionApp)" SecInstall
     SectionIn RO
     SetOutPath "$INSTDIR"
-    File /r "${APP_BUILD_DIR}\*.*"
+    File "${APP_BUILD_DIR}\${APP_EXE}"
     File /oname=${APP_FILE_ICON} "${APP_ICON}"
 
     WriteUninstaller "$INSTDIR\Uninstall.exe"

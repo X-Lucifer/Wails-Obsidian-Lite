@@ -21,7 +21,7 @@ const expanded = shallowRef((props.depth ?? 0) < 2)
       <span>{{ props.node.name }}</span>
     </button>
     <ul v-if="props.node.isDir && expanded" class="tree-children">
-      <FileTreeItem v-for="child in props.node.children" :key="child.path" :node="child" :active-path="props.activePath" :depth="(props.depth ?? 0) + 1" @select="emit('select', $event)" />
+      <FileTreeItem v-for="child in props.node.children ?? []" :key="child.path" :node="child" :active-path="props.activePath" :depth="(props.depth ?? 0) + 1" @select="emit('select', $event)" />
     </ul>
   </li>
 </template>

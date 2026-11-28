@@ -1,27 +1,39 @@
-import type { AppSettings, ApplicationInfo, OpenedFile, OpenedFolder } from '@/types'
-import { BrowserOpenURL } from '../../wailsjs/runtime'
+import { Application, Browser, Window } from '@wailsio/runtime'
+import type { AppSettings, OpenedFile } from '@/types'
+import * as App from '../../bindings/obsidian-lite/app'
+import type { AppSettings as BoundAppSettings } from '../../bindings/obsidian-lite/models'
 
-function appMethod<T>(name: string, ...args: unknown[]): Promise<T> {
-  const method = window.go?.main?.App?.[name]
-  if (!method) {
-    return Promise.reject(new Error('Wails 运行时尚未连接，请使用 wails dev 启动应用。'))
+function toAppSettings(settings: BoundAppSettings): AppSettings {
+  const { theme, shortcuts } = settings
+  return {
+    ...settings,
+    theme: theme === 'light' || theme === 'dark' ? theme : 'system',
+    shortcuts: Object.fromEntries(
+      Object.entries(shortcuts ?? {}).filter((entry): entry is [string, string] => entry[1] !== undefined),
+    ),
   }
-  return method(...args) as Promise<T>
 }
 
-export const openMarkdownFile = () => appMethod<OpenedFile | null>('OpenMarkdownFile')
-export const createMarkdownFile = (defaultDirectory: string) => appMethod<OpenedFile | null>('CreateMarkdownFile', defaultDirectory)
-export const openMarkdownFolder = () => appMethod<OpenedFolder | null>('OpenMarkdownFolder')
-export const readMarkdownFile = (path: string) => appMethod<OpenedFile>('ReadMarkdownFile', path)
-export const resolveMarkdownLink = (sourcePath: string, target: string) => appMethod<string>('ResolveMarkdownLink', sourcePath, target)
-export const saveMarkdownFile = (path: string, content: string) => appMethod<void>('SaveMarkdownFile', path, content)
-export const getApplicationInfo = () => appMethod<ApplicationInfo>('GetApplicationInfo')
-export const getSystemFonts = () => appMethod<string[]>('GetSystemFonts')
-export const getSettings = () => appMethod<AppSettings>('GetSettings')
-export const getDefaultSettings = () => appMethod<AppSettings>('GetDefaultSettings')
-export const saveSettings = (settings: AppSettings) => appMethod<AppSettings>('SaveSettings', settings)
-export const getLaunchMarkdownFile = () => appMethod<OpenedFile | null>('GetLaunchMarkdownFile')
-export const minimiseWindow = () => appMethod<void>('MinimiseWindow')
-export const toggleMaximiseWindow = () => appMethod<void>('ToggleMaximiseWindow')
-export const closeWindow = () => appMethod<void>('CloseWindow')
-export const openExternalUrl = (url: string) => BrowserOpenURL(url)
+export const openMarkdownFile = App.OpenMarkdownFile
+export const createMarkdownFile = App.CreateMarkdownFile
+export const openMarkdownFolder = App.OpenMarkdownFolder
+
+export async function readMarkdownFile(path: string): Promise<OpenedFile> {
+  const file = await App.ReadMarkdownFile(path)
+  if (!file) throw new Error('无法读取 Markdown 文件')
+  return file
+}
+
+export const readMarkdownImage = App.ReadMarkdownImage
+export const resolveMarkdownLink = App.ResolveMarkdownLink
+export const saveMarkdownFile = App.SaveMarkdownFile
+export const getApplicationInfo = App.GetApplicationInfo
+export const getSystemFonts = async () => (await App.GetSystemFonts()) ?? []
+export const getSettings = () => App.GetSettings().then(toAppSettings)
+export const getDefaultSettings = () => App.GetDefaultSettings().then(toAppSettings)
+export const saveSettings = (settings: AppSettings) => App.SaveSettings(settings).then(toAppSettings)
+export const getLaunchMarkdownFile = App.GetLaunchMarkdownFile
+export const minimiseWindow = () => Window.Minimise()
+export const toggleMaximiseWindow = () => Window.ToggleMaximise()
+export const closeWindow = () => Application.Quit()
+export const openExternalUrl = Browser.OpenURL

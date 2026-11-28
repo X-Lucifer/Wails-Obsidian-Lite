@@ -84,10 +84,13 @@ func windowsFileVersion(path string) string {
 	if info.Signature != 0xFEEF04BD {
 		return ""
 	}
-	return fmt.Sprintf("%d.%d.%d.%d",
+	version := fmt.Sprintf("%d.%d.%d",
 		info.FileVersionMS>>16,
 		info.FileVersionMS&0xffff,
 		info.FileVersionLS>>16,
-		info.FileVersionLS&0xffff,
 	)
+	if revision := info.FileVersionLS & 0xffff; revision != 0 {
+		version += fmt.Sprintf(".%d", revision)
+	}
+	return version
 }

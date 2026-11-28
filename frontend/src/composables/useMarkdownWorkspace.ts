@@ -40,8 +40,12 @@ const idleTab = (showWelcome: boolean): WorkspaceTab => ({
   savedContent: showWelcome ? welcome : '',
 })
 
+function normalizedPath(path: string): string {
+  return path.replaceAll('\\', '/').toLocaleLowerCase()
+}
+
 function fileTabId(path: string): string {
-  return `file:${path.replaceAll('\\', '/').toLocaleLowerCase()}`
+  return `file:${normalizedPath(path)}`
 }
 
 export function useMarkdownWorkspace() {
@@ -68,6 +72,12 @@ export function useMarkdownWorkspace() {
     path: activeTab.value.path,
     content: activeTab.value.content,
   }))
+  const currentFileFolder = computed(() => {
+    const root = folderRoot.value?.path
+    if (!root) return ''
+    const prefix = `${normalizedPath(root).replace(/\/+$/, '')}/`
+    return normalizedPath(activeTab.value.path).startsWith(prefix) ? root : ''
+  })
   const content = computed(() => activeTab.value.content)
   const renderedDocument = computed(() => renderMarkdown(content.value))
   const isDirty = computed(() => activeTab.value.content !== activeTab.value.savedContent)
@@ -196,7 +206,7 @@ export function useMarkdownWorkspace() {
     const sourcePath = activeTab.value.path
     return run(async () => {
       if (isExternalLink(href)) {
-        openExternalUrl(href.trim().startsWith('//') ? `https:${href.trim()}` : href.trim())
+        await openExternalUrl(href.trim().startsWith('//') ? `https:${href.trim()}` : href.trim())
         return null
       }
       const { path, fragment } = parseInternalLink(href)
@@ -291,7 +301,7 @@ export function useMarkdownWorkspace() {
   }
 
   return {
-    currentFile, folderRoot: readonly(folderRoot), content, tabs: tabItems, activeTabId: readonly(activeTabId),
+    currentFile, currentFileFolder, folderRoot: readonly(folderRoot), content, tabs: tabItems, activeTabId: readonly(activeTabId),
     viewMode: readonly(viewMode), sidebarOpen: readonly(sidebarOpen), outlineOpen: readonly(outlineOpen),
     zenMode: readonly(zenMode), theme: readonly(theme), busy: readonly(busy), error: readonly(error), notice: readonly(notice),
     document: renderedDocument, isDirty, canSave, hasFolder, newFile, openFile, openLaunchFile, openFolder, selectFile, openLink,

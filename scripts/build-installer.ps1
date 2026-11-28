@@ -7,7 +7,6 @@ $ErrorActionPreference = "Stop"
 
 $ScriptRoot = $PSScriptRoot
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $ScriptRoot "..")).Path
-$WailsConfig = Join-Path $RepoRoot "wails.json"
 $NsisScript = Join-Path $RepoRoot "installer\Obsidian-Lite.nsi"
 $NsisBuildScript = Join-Path $RepoRoot "installer\Generated.Obsidian-Lite.nsi"
 $BuildDir = Join-Path $RepoRoot "build\bin"
@@ -38,9 +37,6 @@ function Invoke-Checked {
     }
 }
 
-if (-not (Test-Path -LiteralPath $WailsConfig)) {
-    throw "Wails configuration not found: $WailsConfig"
-}
 if (-not (Test-Path -LiteralPath $NsisScript)) {
     throw "NSIS script not found: $NsisScript"
 }
@@ -48,21 +44,17 @@ if (-not (Test-Path -LiteralPath $NsisScript)) {
 $MakeNsis = Require-Command "makensis"
 
 if (-not $SkipBuild) {
-    $Wails = Require-Command "wails"
+    $Wails = Require-Command "wails3"
     New-Item -ItemType Directory -Path $GoCache -Force | Out-Null
-    $env:GOCACHE = $GoCache
     Write-Host "Building Obsidian-Lite for windows/amd64..."
     Push-Location $RepoRoot
+    $PreviousGoCache = $env:GOCACHE
     try {
-        Invoke-Checked $Wails @(
-            "build",
-            "-clean",
-            "-platform", "windows/amd64",
-            "-o", "Obsidian-Lite.exe",
-            "-trimpath"
-        )
+        $env:GOCACHE = $GoCache
+        Invoke-Checked $Wails @("build", "GOOS=windows", "GOARCH=amd64")
     }
     finally {
+        $env:GOCACHE = $PreviousGoCache
         Pop-Location
     }
 }
