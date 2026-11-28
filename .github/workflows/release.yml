@@ -30,6 +30,7 @@ jobs:
       artifact_id: "${{ steps.stage.outputs.artifact-id }}"
     steps:
       - name: Check out source
+        id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -43,6 +44,13 @@ jobs:
         run: |
           $baseline = (Get-Content -LiteralPath 'build/windows/info.json' -Raw | ConvertFrom-Json).info.'0409'.ProductVersion
           ./.github/scripts/resolve-release-version.ps1 -BaseVersion $baseline
+
+      - name: Check out the tagged source for an existing release
+        if: steps.version.outputs.commit != steps.checkout.outputs.commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: "${{ steps.version.outputs.commit }}"
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -137,6 +145,7 @@ jobs:
       - name: Check out release script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: "${{ github.workflow_sha }}"
           persist-credentials: false
 
       - name: Retrieve verified installer

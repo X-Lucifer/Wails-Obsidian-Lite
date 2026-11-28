@@ -200,6 +200,8 @@ git push origin v1.0.2
 
 首次将工作流合入默认分支后，可在 **Actions → Release Windows x64 → Run workflow** 选择要发布的分支。填写 `tag` 可指定版本，GitHub 会在构建成功后为对应提交创建标签并发布。留空时，工作流优先复用该提交上符合条件的版本标签。需要创建新版本时，将 `build/windows/info.json` 的基准版本与已有稳定标签中的最高版本比较，按较高版本递增补丁号。
 
+恢复已有标签的发布时，在 **Run workflow** 中选择 `master` 并填写原标签。安装包使用原标签指向的源码，发布作业使用所选分支中的工作流。
+
 发布版本会写入应用“关于”窗口、Windows 版本资源、NSIS 安装包和发布文件名。本地构建使用 `build/windows/info.json` 中的应用基准版本 `1.0.1`。
 
 ## 构建 Windows 安装包
