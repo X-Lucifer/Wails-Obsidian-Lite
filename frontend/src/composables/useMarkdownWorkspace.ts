@@ -206,7 +206,7 @@ export function useMarkdownWorkspace() {
     const sourcePath = activeTab.value.path
     return run(async () => {
       if (isExternalLink(href)) {
-        openExternalUrl(href.trim().startsWith('//') ? `https:${href.trim()}` : href.trim())
+        await openExternalUrl(href.trim().startsWith('//') ? `https:${href.trim()}` : href.trim())
         return null
       }
       const { path, fragment } = parseInternalLink(href)

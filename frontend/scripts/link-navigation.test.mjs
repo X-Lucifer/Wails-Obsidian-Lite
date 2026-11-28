@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { after, test } from 'node:test'
+import { objectNames, setTransport } from '@wailsio/runtime'
 import MarkdownIt from 'markdown-it'
 import { compileScript, parse } from 'vue/compiler-sfc'
 import ts from 'typescript'
 import { createServer } from 'vite'
 
 // Use the existing Vite/TypeScript pipeline; no separate test runtime is needed.
-const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
+const server = await createServer({
+  appType: 'custom',
+  server: { middlewareMode: true, watch: null },
+  optimizeDeps: { noDiscovery: true, include: [] },
+})
 after(() => server.close())
 const { isExternalLink, parseInternalLink } = await server.ssrLoadModule('/src/utils/links.ts')
 const { enableMarkdownImageEmbeds, localImageReference } = await server.ssrLoadModule('/src/utils/markdownImages.ts')
@@ -100,23 +105,31 @@ test('workspace navigation resolves local files and reuses unsaved tabs without 
     ['C:/notes/start.md', '# Start'],
     ['C:/notes/中文 笔记.md', '# 章节 一'],
   ])
-  const previousWindow = globalThis.window
   const previousMatchMedia = globalThis.matchMedia
   globalThis.matchMedia = () => ({ matches: false, addEventListener() {} })
-  globalThis.window = {
-    runtime: { BrowserOpenURL: (href) => openedUrls.push(href) },
-    go: { main: { App: {
-      ReadMarkdownFile: async (path) => {
-        reads.push(path)
-        return { path, name: path.split('/').at(-1), content: files.get(path) }
-      },
-      ResolveMarkdownLink: async (source, target) => {
-        resolutions.push({ source, target })
-        if (target === 'missing.md') throw new Error('找不到链接对应的 Markdown 文件')
-        return 'C:/notes/中文 笔记.md'
-      },
-    } } },
-  }
+  const bindings = new Map([
+    [bindingID('ReadMarkdownFile'), (path) => {
+      reads.push(path)
+      return { path, name: path.split('/').at(-1), content: files.get(path) }
+    }],
+    [bindingID('ResolveMarkdownLink'), (source, target) => {
+      resolutions.push({ source, target })
+      if (target === 'missing.md') throw new Error('找不到链接对应的 Markdown 文件')
+      return 'C:/notes/中文 笔记.md'
+    }],
+  ])
+  setTransport({
+    async call(object, method, _windowName, args) {
+      if (object === objectNames.Browser && method === 0) {
+        openedUrls.push(args.url)
+        return
+      }
+      assert.equal(object, objectNames.Call)
+      const binding = bindings.get(args.methodID)
+      assert.ok(binding, `Unexpected Wails binding ID ${args.methodID}`)
+      return binding(...args.args)
+    },
+  })
   try {
     const { useMarkdownWorkspace } = await server.ssrLoadModule('/src/composables/useMarkdownWorkspace.ts')
     const workspace = useMarkdownWorkspace()
@@ -146,7 +159,16 @@ test('workspace navigation resolves local files and reuses unsaved tabs without 
     assert.deepEqual(openedUrls, ['https://example.com/doc.md', 'https://example.com/doc.md'])
     assert.equal(resolutions.length, resolutionCount + 1)
   } finally {
-    globalThis.window = previousWindow
+    setTransport(null)
     globalThis.matchMedia = previousMatchMedia
   }
 })
+
+// Wails uses the FNV-1a checksum of a bound method's qualified name.
+function bindingID(method) {
+  let hash = 0x811c9dc5
+  for (const byte of new TextEncoder().encode(`main.App.${method}`)) {
+    hash = Math.imul(hash ^ byte, 0x01000193)
+  }
+  return hash >>> 0
+}

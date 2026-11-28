@@ -1,0 +1,92 @@
+version: '3'
+
+vars:
+  APP_NAME: Obsidian-Lite
+  GOOS: '{{.GOOS | default OS}}'
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+  BIN_DIR: build/bin
+  DEV_BIN_DIR: .cache/dev
+
+tasks:
+  build:
+    desc: Build the Obsidian-Lite executable
+    vars:
+      GO_TAGS: '{{if ne .DEV "true"}}production{{if .EXTRA_TAGS}},{{end}}{{end}}{{.EXTRA_TAGS}}'
+      TARGET_ARCH: '{{.ARCH | default (.GOARCH | default ARCH)}}'
+    cmds:
+      - task: '{{if eq .DEV "true"}}frontend:prepare{{else}}frontend:build{{end}}'
+      - task: '{{if eq .GOOS "windows"}}windows:build{{else}}native:build{{end}}'
+        vars:
+          TARGET_ARCH: '{{.TARGET_ARCH}}'
+          GO_FLAGS: '-buildvcs=false{{if .GO_TAGS}} -tags {{.GO_TAGS}}{{end}}{{if ne .DEV "true"}} -trimpath{{end}}'
+          APP_PATH: '{{if eq .DEV "true"}}{{.DEV_BIN_DIR}}{{else}}{{.BIN_DIR}}{{end}}/{{.APP_NAME}}{{if eq .GOOS "windows"}}.exe{{end}}'
+
+  run:
+    desc: Run the built Obsidian-Lite executable
+    cmds:
+      - '"./{{if eq .DEV "true"}}{{.DEV_BIN_DIR}}{{else}}{{.BIN_DIR}}{{end}}/{{.APP_NAME}}{{if eq .GOOS "windows"}}.exe{{end}}"'
+
+  package:
+    desc: Build the Windows x64 NSIS installer
+    platforms: [windows]
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/build-installer.ps1
+
+  frontend:install:
+    internal: true
+    dir: frontend
+    sources:
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+    generates:
+      - node_modules/.modules.yaml
+    cmds:
+      - pnpm install --frozen-lockfile
+
+  frontend:bindings:
+    desc: Generate TypeScript bindings for Go services
+    cmds:
+      - wails3 generate bindings -ts -i -d frontend/bindings{{if .EXTRA_TAGS}} -f '-tags {{.EXTRA_TAGS}}'{{end}}
+
+  frontend:prepare:
+    internal: true
+    cmds:
+      - task: frontend:install
+      - task: frontend:bindings
+
+  frontend:build:
+    internal: true
+    dir: frontend
+    cmds:
+      - task: frontend:prepare
+      - pnpm run build
+
+  common:dev:frontend:
+    internal: true
+    dir: frontend
+    cmds:
+      - pnpm run dev --port {{.VITE_PORT}} --strictPort
+
+  windows:build:
+    internal: true
+    env:
+      GOOS: windows
+      GOARCH: '{{.TARGET_ARCH}}'
+      CGO_ENABLED: '0'
+    vars:
+      RESOURCE: 'wails_resources_windows_{{.TARGET_ARCH}}.syso'
+    cmds:
+      - defer: >-
+          {{if eq OS "windows"}}powershell -NoProfile -Command "if (Test-Path -LiteralPath '{{.RESOURCE}}') { Remove-Item -LiteralPath '{{.RESOURCE}}' -Force }"
+          {{else}}rm -f "{{.RESOURCE}}"{{end}}
+      - wails3 generate syso -arch {{.TARGET_ARCH}} -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out "{{.RESOURCE}}"
+      - go build {{.GO_FLAGS}}{{if ne .DEV "true"}} -ldflags="-w -s -H windowsgui"{{end}} -o "{{.APP_PATH}}" .
+
+  native:build:
+    internal: true
+    env:
+      GOOS: '{{.GOOS}}'
+      GOARCH: '{{.TARGET_ARCH}}'
+    cmds:
+      - go build {{.GO_FLAGS}} -o "{{.APP_PATH}}" .

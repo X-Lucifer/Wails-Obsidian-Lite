@@ -35,7 +35,7 @@ onMounted(async () => {
       </div>
 
       <div class="technology-list" aria-label="核心技术">
-        <span>Wails 2</span><span>Vue 3</span><span>CodeMirror 6</span><span>markdown-it</span>
+        <span>Wails 3</span><span>Vue 3</span><span>CodeMirror 6</span><span>markdown-it</span>
         <p class="summary"><a :href="profileUrl" @click.prevent="openExternalUrl(profileUrl)">{{ profileUrl }}</a></p>
       </div>
 

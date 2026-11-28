@@ -1,10 +1,12 @@
 # Obsidian-Lite Windows Installer
 
-从仓库根目录执行以下命令即可完成 Wails Release 构建和 NSIS 安装包生成：
+从仓库根目录执行以下命令即可构建 Windows x64 Release 并生成 NSIS 安装包：
 
 ```powershell
 .\scripts\build-installer.ps1
 ```
+
+也可执行 `wails3 package` 调用同一脚本。
 
 生成的安装包位于：
 
@@ -14,12 +16,13 @@ artifacts\installer\Obsidian-Lite-win-x64.exe
 
 ## 环境要求
 
-- Go 和 Wails CLI
-- pnpm
+- Go 1.26.0 或更新版本与 Wails CLI 3.1.0
+- Node.js 24 和 pnpm 11.9.0
 - NSIS（`makensis.exe` 需要在 `PATH` 中）
 
-脚本默认执行干净的 `windows/amd64` Wails 构建。如果已经存在最新的
-`build\bin\Obsidian-Lite.exe`，可跳过应用构建：
+脚本默认执行 `windows/amd64` Release 构建，安装器从可执行文件的 Windows 资源读取产品名和版本号。本地构建的应用基准版本为 `1.0.1`，GitHub Releases 的安装包使用发布标签中的版本。
+
+如果 `build\bin\Obsidian-Lite.exe` 已是要打包的 Release，可跳过应用构建：
 
 ```powershell
 .\scripts\build-installer.ps1 -SkipBuild

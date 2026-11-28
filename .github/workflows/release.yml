@@ -1,0 +1,157 @@
+name: Release Windows x64
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag such as v1.2.0. Leave blank for the next patch version.'
+        required: false
+        type: string
+
+concurrency:
+  group: windows-release
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || !github.event.deleted
+    runs-on: windows-2025
+    timeout-minutes: 30
+    outputs:
+      version: "${{ steps.version.outputs.version }}"
+      tag: "${{ steps.version.outputs.tag }}"
+      commit: "${{ steps.version.outputs.commit }}"
+      artifact_id: "${{ steps.stage.outputs.artifact-id }}"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve release version
+        id: version
+        shell: pwsh
+        env:
+          REQUESTED_RELEASE_TAG: "${{ inputs.tag }}"
+        run: |
+          $baseline = (Get-Content -LiteralPath 'build/windows/info.json' -Raw | ConvertFrom-Json).info.'0409'.ProductVersion
+          ./.github/scripts/resolve-release-version.ps1 -BaseVersion $baseline
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: '11.9.0'
+          package_json_file: frontend/package.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install Wails CLI
+        run: |
+          $wailsModule = 'github.com/wailsapp/wails/v3'
+          $wailsVersion = go list -m -f '{{.Version}}' $wailsModule
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go install "$wailsModule/cmd/wails3@$wailsVersion"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $goBin = go env GOBIN
+          if (-not $goBin) { $goBin = Join-Path (go env GOPATH) 'bin' }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $goBin
+
+      - name: Install NSIS
+        run: |
+          $nsis = Get-Command makensis.exe -ErrorAction SilentlyContinue
+          if ($null -eq $nsis) {
+            choco install nsis --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $nsis = Get-Item -LiteralPath @(
+              "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+              "${env:ProgramFiles(x86)}\NSIS\Bin\makensis.exe"
+            ) -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($null -eq $nsis) { throw 'makensis.exe was not found after installing NSIS.' }
+            Add-Content -LiteralPath $env:GITHUB_PATH -Value $nsis.DirectoryName
+          }
+
+      - name: Test Go backend
+        run: go test ./...
+
+      - name: Set Windows resource version
+        run: ./.github/scripts/set-build-version.ps1 -Version $env:BUILD_VERSION
+
+      - name: Build Windows x64 installer
+        run: ./scripts/build-installer.ps1
+
+      - name: Test frontend navigation and rendering
+        run: pnpm --dir frontend test:links
+
+      - name: Verify installer and stage release asset
+        run: |
+          $version = $env:BUILD_VERSION
+          $app = 'build/bin/Obsidian-Lite.exe'
+          $installer = 'artifacts/installer/Obsidian-Lite-win-x64.exe'
+          foreach ($path in @($app, $installer)) {
+            $info = (Get-Item -LiteralPath $path).VersionInfo
+            $fixedVersion = @(
+              $info.ProductMajorPart, $info.ProductMinorPart, $info.ProductBuildPart, $info.ProductPrivatePart
+            ) -join '.'
+            if ($info.ProductVersion -ne $version -or $info.FileVersion -ne $version -or $fixedVersion -ne "$version.0") {
+              throw "Version resource mismatch for '$path'. Expected $version ($version.0), found $($info.ProductVersion) ($fixedVersion)."
+            }
+          }
+          New-Item -ItemType Directory -Path .release-assets -Force | Out-Null
+          Copy-Item -LiteralPath $installer -Destination ".release-assets/Wails-Obsidian-Lite_${version}_windows-x64-setup.exe"
+
+      - name: Pass installer to publish job
+        id: stage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "installer-${{ github.run_attempt }}"
+          path: .release-assets/*.exe
+          if-no-files-found: error
+          include-hidden-files: true
+          compression-level: 0
+
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out release script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Retrieve verified installer
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: "${{ needs.package.outputs.artifact_id }}"
+          path: .release-assets
+
+      - name: Publish installer to GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: "${{ github.token }}"
+          RELEASE_TAG: "${{ needs.package.outputs.tag }}"
+          RELEASE_COMMIT: "${{ needs.package.outputs.commit }}"
+          BUILD_VERSION: "${{ needs.package.outputs.version }}"
+        run: |
+          $asset = ".release-assets/Wails-Obsidian-Lite_$($env:BUILD_VERSION)_windows-x64-setup.exe"
+          ./.github/scripts/publish-release.ps1 -Tag $env:RELEASE_TAG -Commit $env:RELEASE_COMMIT -AssetPath $asset

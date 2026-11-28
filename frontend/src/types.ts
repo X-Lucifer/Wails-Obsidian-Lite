@@ -2,7 +2,7 @@ export interface FileNode {
   name: string
   path: string
   isDir: boolean
-  children?: readonly FileNode[]
+  children?: readonly FileNode[] | null
 }
 
 export interface OpenedFile {
@@ -11,21 +11,12 @@ export interface OpenedFile {
   content: string
 }
 
-export interface OpenedFolder {
-  root: FileNode
-  file?: OpenedFile
-}
-
 export interface DocumentTab {
   id: string
   name: string
   path: string
   dirty: boolean
   closeable: boolean
-}
-
-export interface ApplicationInfo {
-  version: string
 }
 
 export type ThemePreference = 'system' | 'light' | 'dark'

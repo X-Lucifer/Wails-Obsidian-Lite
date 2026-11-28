@@ -4,8 +4,10 @@
 *.exe
 *.syso
 /.cache/
+/.task/
 /.idea/
 /artifacts/
+/.release-assets/
 /installer/Generated.AppInfo.nsh
 /installer/Generated.Obsidian-Lite.nsi
 /installer/Generated.WizardImage.bmp
